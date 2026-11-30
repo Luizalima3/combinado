@@ -71,7 +71,8 @@ export function DashboardPage() {
 
   useEffect(() => {
     void load();
-  }, [user.email]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega quando a sessão muda
+  }, [user]);
 
   const openInviteId = invite?.id;
   useEffect(() => {

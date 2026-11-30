@@ -7,10 +7,7 @@ export function usePendingInvitesCount() {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setCount(0);
-      return;
-    }
+    if (!isAuthenticated) return;
     let cancelled = false;
     void listRecebidos(sessionUser)
       .then((items) => {
@@ -23,7 +20,9 @@ export function usePendingInvitesCount() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, sessionUser.email]);
+  }, [isAuthenticated, sessionUser]);
 
+  // Sem sessão, o contador é derivado em render (evita setState em efeito).
+  if (!isAuthenticated) return 0;
   return count;
 }

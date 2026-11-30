@@ -8,3 +8,15 @@ export function isPublicAuthFailureRequest(url?: string): boolean {
     path.includes("/auth/login")
   );
 }
+
+export function shouldClearSessionForUnauthorizedRequest(
+  url: string | undefined,
+  authorizationHeader: string | undefined,
+  currentToken: string | null,
+): boolean {
+  return (
+    !isPublicAuthFailureRequest(url) &&
+    currentToken !== null &&
+    authorizationHeader === `Bearer ${currentToken}`
+  );
+}

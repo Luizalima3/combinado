@@ -1,6 +1,6 @@
 import axios from "axios";
 import { readToken, TOKEN_STORAGE_KEY } from "../auth/storage";
-import { isPublicAuthFailureRequest } from "./httpAuth";
+import { shouldClearSessionForUnauthorizedRequest } from "./httpAuth";
 
 export const http = axios.create({
   baseURL: "/api",
@@ -20,7 +20,18 @@ http.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
-    if (status === 401 && !isPublicAuthFailureRequest(error.config?.url)) {
+    const authorization = error.config?.headers
+      ? axios.AxiosHeaders.from(error.config.headers).get("Authorization")
+      : undefined;
+    if (
+      status === 401 &&
+      typeof authorization === "string" &&
+      shouldClearSessionForUnauthorizedRequest(
+        error.config?.url,
+        authorization,
+        readToken(),
+      )
+    ) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       window.dispatchEvent(new CustomEvent("combinado:unauthorized"));
     }

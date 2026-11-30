@@ -166,7 +166,6 @@ public class CombinadoService {
 
     @Transactional
     public Combinado criarCombinado(CombinadoDTO dto, Usuario criador) {
-        System.out.println(">>> Iniciando criação de combinado para o usuário: " + criador.getEmail());
         var participantes = new java.util.HashSet<Usuario>();
         if (dto.participantesIds() != null) {
             for (Long participanteId : dto.participantesIds()) {
@@ -186,14 +185,9 @@ public class CombinadoService {
         combinado.setCriador(criador);
         combinado.setParticipantesUsuarios(participantes);
         Combinado salvo = repository.save(combinado);
-        System.out.println(">>> Combinado salvo com ID: " + salvo.getId());
-        
         historicoService.registrar(salvo, criador, "Combinado criado.", AcaoCombinadoHistorico.CRIACAO);
-        
         if (salvo.getStatus() != StatusCombinado.RASCUNHO) {
-            System.out.println(">>> Disparando convites para " + participantes.size() + " participantes...");
             dispararConvites(salvo, criador);
-            System.out.println(">>> Convites processados com sucesso.");
         }
         return salvo;
     }

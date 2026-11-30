@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { buscarUsuarioPorEmail, sugerirUsuarios } from "../../services/combinadoService";
+import { participantAddErrorMessage } from "../utils/validation";
 import type { ParticipanteCombinado, UsuarioResumo } from "../../types/combinado";
 
 interface ParticipantPickerProps {
@@ -44,6 +45,12 @@ export function ParticipantPicker({ participants, onChange, error }: Participant
 
   async function addByEmail() {
     setSearchError("");
+    // Bug #34289: valida formato antes da consulta para exibir mensagem correta.
+    const mensagemFormato = participantAddErrorMessage(query, true);
+    if (mensagemFormato) {
+      setSearchError(mensagemFormato);
+      return;
+    }
     const found = await buscarUsuarioPorEmail(query);
     if (!found) {
       setSearchError("Nenhum usuário encontrado com este e-mail.");
