@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import br.edu.ifpb.combinado.model.enums.StatusCombinado;
 import br.edu.ifpb.combinado.repository.CombinadoRepository;
 import br.edu.ifpb.combinado.repository.CombinadoHistoricoRepository;
+import br.edu.ifpb.combinado.repository.ResponsabilidadeRepository;
 import br.edu.ifpb.combinado.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +42,9 @@ public class CombinadoService {
             new com.fasterxml.jackson.databind.ObjectMapper();
 
     private final CombinadoRepository repository;
-    private final CombinadoHistoricoRepository historicoRepository;
+    private final CombinadoHistoricoRepository combinadoHistoricoRepository;
+    private final ResponsabilidadeRepository responsabilidadeRepository;
+    private final HistoricoService historicoService;
     private final UsuarioRepository usuarioRepository;
     private final ConviteRepository conviteRepository;
     private final ConviteHistoricoRepository conviteHistoricoRepository;
@@ -49,14 +52,18 @@ public class CombinadoService {
 
     public CombinadoService(
             CombinadoRepository repository,
-            CombinadoHistoricoRepository historicoRepository,
+            CombinadoHistoricoRepository combinadoHistoricoRepository,
+            ResponsabilidadeRepository responsabilidadeRepository,
+            HistoricoService historicoService,
             UsuarioRepository usuarioRepository,
             ConviteRepository conviteRepository,
             ConviteHistoricoRepository conviteHistoricoRepository,
             NotificacaoRepository notificacaoRepository
     ) {
         this.repository = repository;
-        this.historicoRepository = historicoRepository;
+        this.combinadoHistoricoRepository = combinadoHistoricoRepository;
+        this.responsabilidadeRepository = responsabilidadeRepository;
+        this.historicoService = historicoService;
         this.usuarioRepository = usuarioRepository;
         this.conviteRepository = conviteRepository;
         this.conviteHistoricoRepository = conviteHistoricoRepository;
@@ -85,8 +92,8 @@ public class CombinadoService {
             throw new AccessDeniedException("Autenticação necessária.");
         }
         String descricao = "Status alterado de " + statusAnterior + " para " + statusNovo + ".";
-        historicoRepository.save(CombinadoHistorico.de(combinado, principal.usuario(), descricao, motivo,
-                AcaoCombinadoHistorico.ALTERACAO_STATUS));
+        historicoService.registrar(combinado, principal.usuario(), descricao, motivo,
+                AcaoCombinadoHistorico.ALTERACAO_STATUS);
     }
 
     @PreAuthorize("@combinadoAcesso.podeConsultar(#id, authentication)")
@@ -124,13 +131,7 @@ public class CombinadoService {
     @PreAuthorize("@combinadoAcesso.podeConsultar(#id, authentication)")
     public List<CombinadoHistoricoDTO> buscarHistorico(Long id, LocalDate dataInicio, LocalDate dataFim,
             Long autorId, AcaoCombinadoHistorico tipo) {
-        if (dataInicio != null && dataFim != null && dataInicio.isAfter(dataFim)) {
-            throw new IllegalArgumentException("dataInicio não pode ser posterior a dataFim.");
-        }
-        var inicio = dataInicio == null ? null : dataInicio.atStartOfDay().toInstant(ZoneOffset.UTC);
-        var fim = dataFim == null ? null : dataFim.atTime(LocalTime.MAX).toInstant(ZoneOffset.UTC);
-        return historicoRepository.buscarPorCombinadoPeriodoAutorETipo(id, autorId, tipo, inicio, fim)
-                .stream().map(CombinadoHistoricoDTO::de).toList();
+        return historicoService.listar(id, dataInicio, dataFim, autorId, tipo);
     }
 
     @Transactional
@@ -165,7 +166,6 @@ public class CombinadoService {
 
     @Transactional
     public Combinado criarCombinado(CombinadoDTO dto, Usuario criador) {
-        System.out.println(">>> Iniciando criação de combinado para o usuário: " + criador.getEmail());
         var participantes = new java.util.HashSet<Usuario>();
         if (dto.participantesIds() != null) {
             for (Long participanteId : dto.participantesIds()) {
@@ -185,16 +185,9 @@ public class CombinadoService {
         combinado.setCriador(criador);
         combinado.setParticipantesUsuarios(participantes);
         Combinado salvo = repository.save(combinado);
-        System.out.println(">>> Combinado salvo com ID: " + salvo.getId());
-        
-        historicoRepository.save(CombinadoHistorico.de(
-                salvo, criador, "Combinado criado.",
-                AcaoCombinadoHistorico.CRIACAO));
-        
+        historicoService.registrar(salvo, criador, "Combinado criado.", AcaoCombinadoHistorico.CRIACAO);
         if (salvo.getStatus() != StatusCombinado.RASCUNHO) {
-            System.out.println(">>> Disparando convites para " + participantes.size() + " participantes...");
             dispararConvites(salvo, criador);
-            System.out.println(">>> Convites processados com sucesso.");
         }
         return salvo;
     }
@@ -264,20 +257,6 @@ public class CombinadoService {
 
     @Transactional
     @PreAuthorize("@combinadoAcesso.eCriador(#id, authentication)")
-    public Combinado recusar(Long id, LocalDateTime respondidoEm) {
-        Combinado combinado = buscarPorId(id);
-        StatusCombinado statusAnterior = combinado.getStatus();
-        combinado.getStatus().validarTransicao(StatusCombinado.CANCELADO);
-        combinado.setStatus(StatusCombinado.CANCELADO);
-        combinado.setRecusadoEm(respondidoEm != null ? respondidoEm : LocalDateTime.now());
-        combinado.setAceitoEm(null);
-        Combinado salvo = repository.save(combinado);
-        registrarAlteracaoStatus(salvo, statusAnterior, salvo.getStatus(), null);
-        return salvo;
-    }
-
-    @Transactional
-    @PreAuthorize("@combinadoAcesso.eCriador(#id, authentication)")
     public Combinado concluir(Long id) {
         Combinado combinado = buscarPorId(id);
         StatusCombinado statusAnterior = combinado.getStatus();
@@ -287,6 +266,12 @@ public class CombinadoService {
         Combinado salvo = repository.save(combinado);
         registrarAlteracaoStatus(salvo, statusAnterior, salvo.getStatus(), null);
         return salvo;
+    }
+
+    @Transactional
+    @PreAuthorize("@combinadoAcesso.eCriador(#id, authentication)")
+    public br.edu.ifpb.combinado.dto.CombinadoConclusaoDTO concluirComResposta(Long id) {
+        return br.edu.ifpb.combinado.dto.CombinadoConclusaoDTO.de(concluir(id));
     }
 
     /**
@@ -328,6 +313,27 @@ public class CombinadoService {
         var principal = (UsuarioPrincipal) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return repository.findByCriadorIdAndStatusOrderByIdDesc(principal.usuario().getId(), StatusCombinado.RASCUNHO)
                 .stream().map(CombinadoResumoDTO::de).toList();
+    }
+
+    @Transactional
+    @PreAuthorize("@combinadoAcesso.eCriador(#id, authentication)")
+    public void descartarRascunho(Long id) {
+        Combinado combinado = repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Combinado não encontrado com o id: " + id));
+        if (combinado.getStatus() != StatusCombinado.RASCUNHO) {
+            throw new IllegalArgumentException("Somente combinados em rascunho podem ser descartados.");
+        }
+
+        var convites = conviteRepository.findByCombinadoId(id);
+        for (Convite convite : convites) {
+            conviteHistoricoRepository.deleteAll(
+                    conviteHistoricoRepository.findByConviteIdOrderByOcorridoEmAscIdAsc(convite.getId()));
+        }
+        conviteRepository.deleteAll(convites);
+        responsabilidadeRepository.deleteAll(responsabilidadeRepository.findByCombinadoIdOrderByIdAsc(id));
+        combinadoHistoricoRepository.deleteAll(
+                combinadoHistoricoRepository.findByCombinadoIdOrderByOcorridoEmAscIdAsc(id));
+        repository.delete(combinado);
     }
 
     @Transactional

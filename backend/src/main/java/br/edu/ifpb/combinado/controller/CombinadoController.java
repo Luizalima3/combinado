@@ -19,10 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -98,18 +94,11 @@ public class CombinadoController {
         return ResponseEntity.ok(detalhes.buscar(id));
     }
 
-    @GetMapping("/{id}/historico")
-    @Operation(summary = "Consultar linha do tempo do combinado",
-            description = "Retorna eventos em ordem cronológica crescente, com filtros opcionais por autor, tipo e datas inclusivas em UTC. Restrito a usuários com acesso ao combinado.")
-    public ResponseEntity<List<CombinadoHistoricoDTO>> buscarHistorico(
-            @PathVariable Long id,
-            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(
-                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dataInicio,
-            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(
-                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate dataFim,
-            @RequestParam(required = false) Long autorId,
-            @RequestParam(required = false) AcaoCombinadoHistorico tipo) {
-        return ResponseEntity.ok(service.buscarHistorico(id, dataInicio, dataFim, autorId, tipo));
+    @GetMapping("/{id}/status")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Consultar status para polling",
+            description = "Consulta leve, sugerida a cada 10 segundos. Retorna estado, status dos participantes e ações permitidas, sem carregar tarefas. Exige vínculo ou ADMIN.")
+    public ResponseEntity<br.edu.ifpb.combinado.dto.CombinadoStatusDTO> consultarStatus(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(detalhes.consultarStatus(id));
     }
 
     @GetMapping("/meus-rascunhos")
@@ -145,9 +134,15 @@ public class CombinadoController {
     }
 
     @PatchMapping("/{id}/concluir")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Concluir combinado ativo",
+            description = "Exige o criador e confirmação de todos os participantes vinculados. Registra autor e data no histórico.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Combinado concluído com sucesso",
+            content = @io.swagger.v3.oas.annotations.media.Content(schema = @io.swagger.v3.oas.annotations.media.Schema(
+                    implementation = br.edu.ifpb.combinado.dto.CombinadoConclusaoDTO.class)))
     public ResponseEntity<?> concluir(@PathVariable Long id) {
         try {
-            return ResponseEntity.ok(service.concluir(id));
+            return ResponseEntity.ok(service.concluirComResposta(id));
         } catch (AccessDeniedException exception) {
             return criadorObrigatorio("concluir");
         } catch (ParticipantesPendentesException exception) {
@@ -160,6 +155,8 @@ public class CombinadoController {
     }
 
     @PatchMapping("/{id}/cancelar")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Cancelar combinado",
+            description = "Somente o criador. Permitido em RASCUNHO, AGUARDANDO_CONFIRMACAO e ATIVO. CONCLUIDO e CANCELADO bloqueiam nova transição. Motivo opcional.")
     public ResponseEntity<?> cancelar(
             @PathVariable Long id,
             @Valid @RequestBody(required = false) CancelamentoDTO payload) {
@@ -194,14 +191,12 @@ public class CombinadoController {
     }
 
     @PatchMapping("/{id}/recusar")
-    public ResponseEntity<?> recusar(@PathVariable Long id, @RequestBody(required = false) Map<String, String> payload) {
-        try {
-            return ResponseEntity.ok(service.recusar(id, parseTimestamp(payload, "respondidoEm")));
-        } catch (AccessDeniedException exception) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                    "message", "Somente o criador pode cancelar o combinado por esta rota. Para recusar um convite, use a rota de convites."
-            ));
-        }
+    public ResponseEntity<Combinado> recusar(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> payload) {
+        String motivo = payload == null ? null : payload.get("motivo");
+        return ResponseEntity.ok(conviteService.recusarPorCombinado(
+                id, new br.edu.ifpb.combinado.dto.RecusaConviteDTO(motivo)));
     }
 
     private ResponseEntity<Map<String, String>> criadorObrigatorio(String acao) {
@@ -211,23 +206,6 @@ public class CombinadoController {
                         ? "Somente o criador do combinado pode editá-lo."
                         : "Somente o criador do combinado pode cancelá-lo.";
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", message));
-    }
-
-    private LocalDateTime parseTimestamp(Map<String, String> payload, String key) {
-        if (payload == null || payload.get(key) == null || payload.get(key).isBlank()) {
-            return LocalDateTime.now();
-        }
-
-        String value = payload.get(key);
-        try {
-            return OffsetDateTime.parse(value).toLocalDateTime();
-        } catch (Exception ignored) {
-            try {
-                return LocalDateTime.parse(value);
-            } catch (Exception ignoredAgain) {
-                return Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDateTime();
-            }
-        }
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

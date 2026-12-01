@@ -42,6 +42,7 @@ interface CombinadoCardProps {
   onCancel?: (combinado: Combinado) => void;
   /** #34295: abre o modal de confirmação de exclusão/descarte de rascunho. */
   onDeleteDraft?: (combinado: Combinado) => void;
+  onDiscard?: (combinado: Combinado) => void;
   busy?: boolean;
 }
 
@@ -55,6 +56,7 @@ export function CombinadoCard({
   onConclude,
   onCancel,
   onDeleteDraft,
+  onDiscard,
   busy,
 }: CombinadoCardProps) {
   const convite = useMemo(
@@ -130,6 +132,7 @@ export function CombinadoCard({
           Ver convite
         </button>
         {combinado.status === "RASCUNHO" ? (
+        {variant === "criado" && combinado.status === "RASCUNHO" ? (
           <>
             <Link
               to={`/combinados/novo?from=${combinado.id}`}
@@ -145,6 +148,14 @@ export function CombinadoCard({
                 onClick={() => onDeleteDraft(combinado)}
               >
                 Excluir rascunho
+            {onDiscard ? (
+              <button
+                type="button"
+                disabled={busy}
+                className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
+                onClick={() => onDiscard(combinado)}
+              >
+                Descartar rascunho
               </button>
             ) : null}
           </>

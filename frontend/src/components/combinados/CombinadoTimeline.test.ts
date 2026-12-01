@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { CombinadoHistoricoEvento } from "../../types/combinado";
 import {
+  filterTimelineEvents,
   formatEventDateTime,
+  formatRelativeEventDate,
   getTimelineEventPresentation,
   orderChronologically,
 } from "../../utils/combinadoTimeline";
@@ -40,6 +42,39 @@ describe("orderChronologically", () => {
   });
 });
 
+describe("filterTimelineEvents", () => {
+  it("filters by type, author, and inclusive date range", () => {
+    const events = [
+      { ...evento(1, "2026-03-01T10:00:00"), acao: "CRIACAO", autorNome: "Ana Silva" },
+      { ...evento(2, "2026-03-02T10:00:00"), acao: "ALTERACAO_STATUS", autorNome: "Ana Souza" },
+      { ...evento(3, "2026-03-03T10:00:00"), acao: "CRIACAO", autorNome: "Bruno" },
+    ];
+
+    expect(filterTimelineEvents(events, {
+      startDate: "2026-03-01",
+      endDate: "2026-03-02",
+    }).map(({ id }) => id)).toEqual([1, 2]);
+    expect(filterTimelineEvents(events, {
+      action: "CRIACAO",
+      startDate: "2026-03-01",
+      endDate: "2026-03-02",
+      author: "ana",
+    }).map(({ id }) => id)).toEqual([1]);
+    expect(filterTimelineEvents(events, { author: "ANA " }).map(({ id }) => id)).toEqual([1, 2]);
+    expect(filterTimelineEvents(events, {}).map(({ id }) => id)).toEqual([1, 2, 3]);
+  });
+
+  it("returns no events when the date range is reversed or a selected range has invalid timestamps", () => {
+    const events = [evento(1, "invalid")];
+
+    expect(filterTimelineEvents(events, {
+      startDate: "2026-03-03",
+      endDate: "2026-03-01",
+    })).toEqual([]);
+    expect(filterTimelineEvents(events, { startDate: "2026-03-01" })).toEqual([]);
+  });
+});
+
 describe("formatEventDateTime", () => {
   it("exibe data e hora em formato de 24 horas com minutos", () => {
     expect(formatEventDateTime("2026-03-01T16:07:00")).toContain("16:07");
@@ -47,6 +82,23 @@ describe("formatEventDateTime", () => {
 
   it("indica quando o timestamp do evento é inválido", () => {
     expect(formatEventDateTime("inválido")).toBe("Data indisponível");
+  });
+});
+
+describe("formatRelativeEventDate", () => {
+  const now = new Date("2026-11-27T12:00:00Z");
+
+  it("formats past events as a relative date in Portuguese", () => {
+    expect(formatRelativeEventDate("2026-11-25T12:00:00Z", now)).toBe("há 2 dias");
+  });
+
+  it("formats future events as a relative date in Portuguese", () => {
+    expect(formatRelativeEventDate("2026-11-28T12:00:00Z", now)).toBe("em 1 dia");
+  });
+
+  it("uses a friendly label for events from now and invalid timestamps", () => {
+    expect(formatRelativeEventDate("2026-11-27T12:00:10Z", now)).toBe("agora");
+    expect(formatRelativeEventDate("inválido", now)).toBe("Data indisponível");
   });
 });
 

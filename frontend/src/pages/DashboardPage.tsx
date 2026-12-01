@@ -18,6 +18,7 @@ import {
   cancelarCombinado,
   concluirCombinado,
   excluirRascunho,
+  descartarRascunho,
   getCombinadoById,
   listCriados,
   listParticipantes,
@@ -29,17 +30,6 @@ import type { Combinado } from "../types/combinado";
 import { conviteStatusForUser, userIsCreator, userIsParticipant } from "../utils/combinadoMapper";
 
 type Tab = "criados" | "recebidos";
-
-function participantStatusBadge(status: ParticipanteConvidado["status"]) {
-  if (status === "EXPIRADO") {
-    return (
-      <span className="shrink-0 rounded-full bg-line px-2.5 py-1 text-xs font-semibold text-muted">
-        Expirado
-      </span>
-    );
-  }
-  return <ConviteStatusBadge status={status} />;
-}
 
 export function DashboardPage() {
   const { sessionUser: user } = useAuth();
@@ -60,6 +50,7 @@ export function DashboardPage() {
   const [cancelling, setCancelling] = useState(false);
   const [deleteDraftTarget, setDeleteDraftTarget] = useState<Combinado | null>(null);
   const [deletingDraft, setDeletingDraft] = useState(false);
+  const [discardTarget, setDiscardTarget] = useState<Combinado | null>(null);
   const [refuseTarget, setRefuseTarget] = useState<Combinado | null>(null);
   const [refuseConfirmOpen, setRefuseConfirmOpen] = useState(false);
   const [refuseReason, setRefuseReason] = useState("");
@@ -83,7 +74,8 @@ export function DashboardPage() {
 
   useEffect(() => {
     void load();
-  }, [user.email]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega quando a sessão muda
+  }, [user]);
 
   const openInviteId = invite?.id;
   useEffect(() => {
@@ -257,6 +249,18 @@ export function DashboardPage() {
       push("error", getApiErrorMessage(err, "Não foi possível excluir o rascunho."));
     } finally {
       setDeletingDraft(false);
+  async function handleDiscardDraft() {
+    if (!discardTarget) return;
+    setBusyId(discardTarget.id);
+    try {
+      await descartarRascunho(discardTarget.id);
+      push("success", "Rascunho descartado.");
+      setDiscardTarget(null);
+      await load();
+    } catch (err) {
+      push("error", getApiErrorMessage(err, "Não foi possível descartar o rascunho."));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -340,6 +344,10 @@ export function DashboardPage() {
                 setRefuseTarget(item);
                 setRefuseConfirmOpen(true);
               }}
+              onRefuse={(item) => setRefuseTarget(item)}
+              onConclude={handleConclude}
+              onCancel={openCancel}
+              onDiscard={setDiscardTarget}
             />
           ))}
         </div>
@@ -379,7 +387,7 @@ export function DashboardPage() {
                         <p className="truncate text-sm font-medium text-ink">{participant.nome}</p>
                         <p className="mt-0.5 truncate text-xs text-muted">{participant.email}</p>
                       </div>
-                      {participantStatusBadge(participant.status)}
+                      <ConviteStatusBadge status={participant.status} />
                     </li>
                   ))}
                 </ul>
@@ -510,6 +518,12 @@ export function DashboardPage() {
             <p className="text-sm text-muted">
               Tem certeza que deseja descartar e excluir definitivamente o rascunho{" "}
               <strong>{deleteDraftTarget.titulo}</strong>? Esta ação não pode ser desfeita.
+      {discardTarget ? (
+        <Modal title="Descartar rascunho" onClose={() => setDiscardTarget(null)}>
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              Deseja descartar o rascunho <strong>{discardTarget.titulo}</strong>? Essa ação não
+              pode ser desfeita.
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -519,6 +533,10 @@ export function DashboardPage() {
                 onClick={() => setDeleteDraftTarget(null)}
               >
                 Cancelar
+                onClick={() => setDiscardTarget(null)}
+                disabled={busyId === discardTarget.id}
+              >
+                Manter rascunho
               </button>
               <button
                 type="button"
@@ -527,6 +545,10 @@ export function DashboardPage() {
                 onClick={() => void handleConfirmDeleteDraft()}
               >
                 {deletingDraft ? "Excluindo..." : "Confirmar exclusão"}
+                onClick={() => void handleDiscardDraft()}
+                disabled={busyId === discardTarget.id}
+              >
+                {busyId === discardTarget.id ? "Descartando..." : "Descartar"}
               </button>
             </div>
           </div>

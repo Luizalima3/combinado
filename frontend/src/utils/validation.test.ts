@@ -11,6 +11,7 @@ describe("validation", () => {
     expect(isValidEmail("ana@combinado.app")).toBe(true);
     expect(isValidEmail("invalido")).toBe(false);
     expect(isValidEmail("maria@semdominio")).toBe(false);
+    expect(isValidEmail("usuario@gmail")).toBe(false);
   });
 
   it("calcula força da senha", () => {
