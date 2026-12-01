@@ -35,6 +35,21 @@ const fallbackPresentation: TimelineEventPresentation = {
   colorClass: "bg-bg text-muted",
 };
 
+/** Frases explícitas de encerramento exigidas pela timeline da sprint. */
+export function milestoneLabel(event: CombinadoHistoricoEvento): string | null {
+  const nome = event.autorNome?.trim() || "Usuário";
+  const data = formatEventDateTime(event.ocorridoEm);
+  const descricao = (event.descricao ?? "").toUpperCase();
+  const acao = (event.acao ?? "").toUpperCase();
+  if (acao === "CONCLUSAO" || descricao.includes("CONCLUIDO")) {
+    return `Concluído por ${nome} em ${data}`;
+  }
+  if (acao === "CANCELAMENTO" || descricao.includes("CANCELADO")) {
+    return `Cancelado por ${nome} em ${data}`;
+  }
+  return null;
+}
+
 export function getTimelineEventPresentation(action: string) {
   return eventPresentations[action] ?? fallbackPresentation;
 }
@@ -109,19 +124,6 @@ export function formatEventDateTime(value: string) {
   }).format(date);
 }
 
-export function formatRelativeDate(value: string, referenceDate: Date = new Date()): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "Data indisponível";
-  const diffSeconds = Math.floor((referenceDate.getTime() - date.getTime()) / 1000);
-  if (diffSeconds < 60) return "agora mesmo";
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  if (diffMinutes < 60) return `há ${diffMinutes} min`;
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `há ${diffHours} h`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return "há 1 dia";
-  if (diffDays < 30) return `há ${diffDays} dias`;
-  return formatEventDateTime(value);
 export function formatRelativeEventDate(value: string, now = new Date()) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Data indisponível";

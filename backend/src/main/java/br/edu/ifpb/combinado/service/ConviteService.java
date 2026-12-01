@@ -154,6 +154,44 @@ public class ConviteService {
         return salvos.stream().map(br.edu.ifpb.combinado.dto.ConviteResumoDTO::de).toList();
     }
 
+    @Transactional
+    @PreAuthorize("@combinadoAcesso.eCriador(#combinadoId, authentication)")
+    public br.edu.ifpb.combinado.dto.ConviteResumoDTO reenviar(Long combinadoId, Long conviteId) {
+        Convite convite = conviteDoCombinado(combinadoId, conviteId);
+        if (convite.getStatus() != StatusConvite.PENDENTE) {
+            throw new ConviteConflitoException("Somente convites pendentes podem ser reenviados.");
+        }
+        Usuario remetente = principal().usuario();
+        convite.setDataEnvio(java.time.LocalDateTime.now());
+        Convite salvo = conviteRepository.save(convite);
+        notificacaoRepository.save(new Notificacao(
+                salvo.getDestinatario(),
+                "Convite reenviado",
+                String.format("%s reenviou o convite para o combinado '%s'.",
+                        remetente.getNome(), salvo.getCombinado().getTitulo())));
+        return br.edu.ifpb.combinado.dto.ConviteResumoDTO.de(salvo);
+    }
+
+    @Transactional
+    @PreAuthorize("@combinadoAcesso.eCriador(#combinadoId, authentication)")
+    public void cancelarPendente(Long combinadoId, Long conviteId) {
+        Convite convite = conviteDoCombinado(combinadoId, conviteId);
+        if (convite.getStatus() != StatusConvite.PENDENTE) {
+            throw new ConviteConflitoException("Somente convites pendentes podem ser cancelados.");
+        }
+        convite.setStatus(StatusConvite.EXPIRADO);
+        conviteRepository.save(convite);
+    }
+
+    private Convite conviteDoCombinado(Long combinadoId, Long conviteId) {
+        Convite convite = conviteRepository.findById(conviteId)
+                .orElseThrow(() -> new IllegalArgumentException("Convite não encontrado."));
+        if (convite.getCombinado() == null || !combinadoId.equals(convite.getCombinado().getId())) {
+            throw new IllegalArgumentException("Convite não pertence a este combinado.");
+        }
+        return convite;
+    }
+
     private void validarDestinatario(Combinado combinado, Usuario remetente, Usuario destinatario) {
         if (remetente.getId().equals(destinatario.getId())) {
             throw new IllegalArgumentException("O criador não pode enviar convite para si mesmo.");

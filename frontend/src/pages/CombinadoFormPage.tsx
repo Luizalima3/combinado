@@ -8,6 +8,8 @@ import { CategoryPicker } from "../components/combinados/CategoryPicker";
 
 import { ParticipantPicker } from "../components/combinados/ParticipantPicker";
 
+import { TaskEditor, tarefasParaEnvio, type TarefaFormItem } from "../components/combinados/TaskEditor";
+
 import { Modal } from "../components/ui/Modal";
 
 import { Spinner } from "../components/ui/Spinner";
@@ -17,6 +19,10 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 
 import {
+
+  adicionarTarefas,
+
+  atualizarRascunho,
 
   createCombinado,
 
@@ -29,6 +35,8 @@ import {
 import { type CategoriaCombinado, type ParticipanteCombinado } from "../types/combinado";
 
 import { validateCombinadoForm } from "../utils/combinadoFormValidation";
+
+import { validarConviteEmLote } from "../utils/inviteBatch";
 
 import { userIsCreator } from "../utils/combinadoMapper";
 
@@ -68,6 +76,8 @@ export function CombinadoFormPage() {
   const [participantes, setParticipantes] = useState<ParticipanteCombinado[]>([]);
 
   const [listaResponsabilidades, setListaResponsabilidades] = useState<string[]>([""]);
+
+  const [tarefas, setTarefas] = useState<TarefaFormItem[]>([]);
 
   const [mensagemConvite, setMensagemConvite] = useState("");
 
@@ -265,7 +275,7 @@ export function CombinadoFormPage() {
 
 
 
-  async function submit(rascunho: boolean) {
+  async function submit(rascunho: boolean, totalConvites?: number) {
 
     if (!runValidation(rascunho)) {
 
@@ -281,13 +291,33 @@ export function CombinadoFormPage() {
 
     try {
 
-      if (draftId && !rascunho) {
+      let savedId = draftId;
 
-        await publicarCombinado(draftId, user, { ...payloadBase(), rascunho: false });
+      if (draftId && rascunho) {
+
+        const saved = await atualizarRascunho(draftId, user, { ...payloadBase(), rascunho: true });
+
+        savedId = saved.id;
+
+      } else if (draftId && !rascunho) {
+
+        const saved = await publicarCombinado(draftId, user, { ...payloadBase(), rascunho: false });
+
+        savedId = saved.id;
 
       } else {
 
-        await createCombinado(user, { ...payloadBase(), rascunho });
+        const saved = await createCombinado(user, { ...payloadBase(), rascunho });
+
+        savedId = saved.id;
+
+      }
+
+      const tarefasEnvio = tarefasParaEnvio(tarefas);
+
+      if (savedId && tarefasEnvio.length) {
+
+        await adicionarTarefas(savedId, tarefasEnvio);
 
       }
 
@@ -295,7 +325,15 @@ export function CombinadoFormPage() {
 
         "success",
 
-        rascunho ? "Rascunho salvo." : "Combinado criado e convites enviados.",
+        !rascunho && typeof totalConvites === "number"
+
+          ? `Convites enviados: ${totalConvites}.`
+
+          : rascunho
+
+            ? "Rascunho salvo."
+
+            : "Combinado criado e convites enviados.",
 
       );
 
@@ -551,6 +589,22 @@ export function CombinadoFormPage() {
 
 
 
+        <TaskEditor
+
+          tarefas={tarefas}
+
+          participantes={participantes}
+
+          criador={user}
+
+          disabled={readOnly}
+
+          onChange={setTarefas}
+
+        />
+
+
+
         <ParticipantPicker
 
           participants={participantes}
@@ -596,11 +650,21 @@ export function CombinadoFormPage() {
 
           ) : (
 
-            <p className="self-center text-xs text-muted">
+            <button
 
-              Este rascunho já está salvo. Complete os campos e envie os convites.
+              type="button"
 
-            </p>
+              disabled={!!submitting}
+
+              onClick={() => void submit(true)}
+
+              className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-bg disabled:opacity-60"
+
+            >
+
+              {submitting === "draft" ? "Salvando..." : "Salvar alterações"}
+
+            </button>
 
           )}
 
@@ -723,6 +787,38 @@ export function CombinadoFormPage() {
               >
 
                 Cancelar
+
+              </button>
+
+              <button
+
+                type="button"
+
+                disabled={!!submitting}
+
+                onClick={() => {
+
+                  const validacao = validarConviteEmLote(participantes.map((item) => item.id));
+
+                  if (!validacao.ok) {
+
+                    push("error", validacao.mensagem);
+
+                    return;
+
+                  }
+
+                  setShowInviteModal(false);
+
+                  void submit(false, validacao.total);
+
+                }}
+
+                className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-soft disabled:opacity-60"
+
+              >
+
+                {submitting === "send" ? "Enviando..." : "Convidar Todos"}
 
               </button>
 
