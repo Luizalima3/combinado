@@ -50,4 +50,8 @@ public class HistoricoService {
         return historicos.buscarPorCombinadoPeriodoAutorETipo(id, autorId, tipo, inicio, fim)
                 .stream().map(CombinadoHistoricoDTO::de).toList();
     }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void excluirDoRascunho(Long id) {
+        historicos.deleteAll(historicos.findByCombinadoIdOrderByOcorridoEmAscIdAsc(id));
+    }
 }

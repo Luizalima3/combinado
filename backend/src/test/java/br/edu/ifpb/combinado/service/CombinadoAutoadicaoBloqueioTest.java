@@ -82,7 +82,7 @@ class CombinadoAutoadicaoBloqueioTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> combinadoService.publicar(1L, dtoComAutoadicao));
 
-        assertEquals("Informe ao menos um participante cadastrado diferente do criador.", ex.getMessage());
+        assertEquals("O criador não pode ser selecionado como participante.", ex.getMessage());
         verify(combinadoRepository, never()).save(any());
     }
 }

@@ -17,7 +17,7 @@ describe("Fluxo de aceite de convite via interface (#31416)", () => {
     cy.loginViaApi("Criador Aceite", criadorEmail).then((criadorToken) => {
       cy.request({
         method: "GET",
-        url: `/api/usuarios/buscar?q=Convidado`,
+        url: `/api/usuarios/buscar?q=${encodeURIComponent(convidadoEmail)}`,
         headers: { Authorization: `Bearer ${criadorToken}` },
       }).then((busca) => {
         const convidado = busca.body.find((u: { email: string }) => u.email === convidadoEmail);

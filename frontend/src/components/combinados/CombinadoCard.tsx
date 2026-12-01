@@ -131,32 +131,13 @@ export function CombinadoCard({
         >
           Ver convite
         </button>
-        {combinado.status === "RASCUNHO" ? (
         {variant === "criado" && combinado.status === "RASCUNHO" ? (
           <>
-            <Link
-              to={`/combinados/novo?from=${combinado.id}`}
-              className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg"
-            >
-              Continuar rascunho
-            </Link>
+            <Link to={`/combinados/novo?from=${combinado.id}`} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg">Continuar rascunho</Link>
             {isCreator && onDeleteDraft ? (
-              <button
-                type="button"
-                disabled={busy}
-                className="rounded-lg border border-danger px-3 py-1.5 text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-60"
-                onClick={() => onDeleteDraft(combinado)}
-              >
-                Excluir rascunho
-            {onDiscard ? (
-              <button
-                type="button"
-                disabled={busy}
-                className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
-                onClick={() => onDiscard(combinado)}
-              >
-                Descartar rascunho
-              </button>
+              <button type="button" disabled={busy} className="rounded-lg border border-danger px-3 py-1.5 text-sm font-semibold text-danger" onClick={() => onDeleteDraft(combinado)}>Excluir rascunho</button>
+            ) : onDiscard ? (
+              <button type="button" disabled={busy} className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger" onClick={() => onDiscard(combinado)}>Descartar rascunho</button>
             ) : null}
           </>
         ) : null}

@@ -17,7 +17,7 @@ describe("Fluxo de recusa de convite via interface (#31418)", () => {
     cy.loginViaApi("Criador Recusa", criadorEmail).then((criadorToken) => {
       cy.request({
         method: "GET",
-        url: `/api/usuarios/buscar?q=Convidado`,
+        url: `/api/usuarios/buscar?q=${encodeURIComponent(convidadoEmail)}`,
         headers: { Authorization: `Bearer ${criadorToken}` },
       }).then((busca) => {
         const convidado = busca.body.find((u: { email: string }) => u.email === convidadoEmail);

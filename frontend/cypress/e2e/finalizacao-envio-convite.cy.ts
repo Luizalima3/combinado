@@ -25,12 +25,13 @@ describe("Finalização do combinado e envio de convites (#31414)", () => {
       });
 
       cy.get('input[placeholder="Ex: Empréstimo da furadeira"]').type("Combinado Completo E2E");
-      cy.contains("button", /Outros|Empréstimo|Despesa/i).first().click();
+      cy.get("select").first().select("OUTRO");
       cy.get('input[type="date"]').type("2027-12-31");
       cy.get('input[placeholder*="mail" i], input[placeholder*="articipante" i]')
         .first()
         .type(convidadoEmail)
         .type("{enter}");
+      cy.get('button[aria-label="Remover Convidado Envio"]').should("be.visible");
       cy.contains("button", "Enviar convites").click();
       cy.contains("button", /Enviar para 1 participante/i).click();
       cy.contains("Combinado criado e convites enviados.").should("be.visible");

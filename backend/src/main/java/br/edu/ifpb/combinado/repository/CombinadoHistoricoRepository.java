@@ -2,28 +2,31 @@ package br.edu.ifpb.combinado.repository;
 
 import br.edu.ifpb.combinado.model.CombinadoHistorico;
 import br.edu.ifpb.combinado.model.enums.AcaoCombinadoHistorico;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Sort;
 import java.time.Instant;
 import java.util.List;
 
-public interface CombinadoHistoricoRepository extends JpaRepository<CombinadoHistorico, Long> {
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "autor")
+public interface CombinadoHistoricoRepository extends JpaRepository<CombinadoHistorico, Long>, JpaSpecificationExecutor<CombinadoHistorico> {
+    @EntityGraph(attributePaths = "autor")
     List<CombinadoHistorico> findByCombinadoIdOrderByOcorridoEmAscIdAsc(Long combinadoId);
 
-    @Query("""
-            select h from CombinadoHistorico h
-            where h.combinado.id = :combinadoId
-              and (:autorId is null or h.autor.id = :autorId)
-              and (:tipo is null or h.acao = :tipo)
-              and (:inicio is null or h.ocorridoEm >= :inicio)
-              and (:fim is null or h.ocorridoEm <= :fim)
-            order by h.ocorridoEm asc, h.id asc
-            """)
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "autor")
-    List<CombinadoHistorico> buscarPorCombinadoPeriodoAutorETipo(@Param("combinadoId") Long combinadoId,
-            @Param("autorId") Long autorId, @Param("tipo") AcaoCombinadoHistorico tipo,
-            @Param("inicio") Instant inicio, @Param("fim") Instant fim);
+    @Override
+    @EntityGraph(attributePaths = "autor")
+    List<CombinadoHistorico> findAll(Specification<CombinadoHistorico> spec, Sort sort);
+
+    default List<CombinadoHistorico> buscarPorCombinadoPeriodoAutorETipo(Long combinadoId, Long autorId,
+            AcaoCombinadoHistorico tipo, Instant inicio, Instant fim) {
+        Specification<CombinadoHistorico> filtro = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(cb.equal(root.get("combinado").get("id"), combinadoId));
+            if (autorId != null) predicates.add(cb.equal(root.get("autor").get("id"), autorId));
+            if (tipo != null) predicates.add(cb.equal(root.get("acao"), tipo));
+            if (inicio != null) predicates.add(cb.greaterThanOrEqualTo(root.get("ocorridoEm"), inicio));
+            if (fim != null) predicates.add(cb.lessThanOrEqualTo(root.get("ocorridoEm"), fim));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return findAll(filtro, Sort.by("ocorridoEm", "id").ascending());
+    }
 }

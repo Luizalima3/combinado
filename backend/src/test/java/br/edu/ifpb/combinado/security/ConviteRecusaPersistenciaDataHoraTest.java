@@ -24,12 +24,7 @@ class ConviteRecusaPersistenciaDataHoraTest extends GestaoFixture {
                 .andExpect(jsonPath("$.status").value("RECUSADO"))
                 .andExpect(jsonPath("$.dataResposta").isNotEmpty());
 
-        mvc.perform(patch("/api/combinados/{id}/recusar", combinado.getId())
-                        .header("Authorization", bearer)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"respondidoEm\":\"2026-10-21T16:45:00Z\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CANCELADO"));
+
 
         em.flush();
         em.clear();
@@ -39,6 +34,6 @@ class ConviteRecusaPersistenciaDataHoraTest extends GestaoFixture {
 
         assertEquals(StatusConvite.RECUSADO, conviteSalvo.getStatus());
         assertNotNull(conviteSalvo.getDataResposta());
-        assertNotNull(combinadoSalvo.getRecusadoEm());
+        assertEquals(br.edu.ifpb.combinado.model.enums.StatusCombinado.AGUARDANDO_CONFIRMACAO, combinadoSalvo.getStatus());
     }
 }

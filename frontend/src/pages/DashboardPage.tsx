@@ -249,6 +249,9 @@ export function DashboardPage() {
       push("error", getApiErrorMessage(err, "Não foi possível excluir o rascunho."));
     } finally {
       setDeletingDraft(false);
+    }
+  }
+
   async function handleDiscardDraft() {
     if (!discardTarget) return;
     setBusyId(discardTarget.id);
@@ -344,7 +347,6 @@ export function DashboardPage() {
                 setRefuseTarget(item);
                 setRefuseConfirmOpen(true);
               }}
-              onRefuse={(item) => setRefuseTarget(item)}
               onConclude={handleConclude}
               onCancel={openCancel}
               onDiscard={setDiscardTarget}
@@ -508,48 +510,26 @@ export function DashboardPage() {
         />
       ) : null}
       {deleteDraftTarget ? (
-        <Modal
-          title="Excluir rascunho"
-          onClose={() => {
-            if (!deletingDraft) setDeleteDraftTarget(null);
-          }}
-        >
+        <Modal title="Excluir rascunho" onClose={() => { if (!deletingDraft) setDeleteDraftTarget(null); }}>
           <div className="space-y-4">
             <p className="text-sm text-muted">
               Tem certeza que deseja descartar e excluir definitivamente o rascunho{" "}
               <strong>{deleteDraftTarget.titulo}</strong>? Esta ação não pode ser desfeita.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" disabled={deletingDraft} onClick={() => setDeleteDraftTarget(null)}>Cancelar</button>
+              <button type="button" className="rounded-lg bg-danger px-3 py-2 text-sm text-white" disabled={deletingDraft} onClick={() => void handleConfirmDeleteDraft()}>{deletingDraft ? "Excluindo..." : "Confirmar exclusão"}</button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
       {discardTarget ? (
         <Modal title="Descartar rascunho" onClose={() => setDiscardTarget(null)}>
           <div className="space-y-4">
-            <p className="text-sm text-muted">
-              Deseja descartar o rascunho <strong>{discardTarget.titulo}</strong>? Essa ação não
-              pode ser desfeita.
-            </p>
+            <p className="text-sm text-muted">Deseja descartar o rascunho <strong>{discardTarget.titulo}</strong>? Essa ação não pode ser desfeita.</p>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"
-                disabled={deletingDraft}
-                onClick={() => setDeleteDraftTarget(null)}
-              >
-                Cancelar
-                onClick={() => setDiscardTarget(null)}
-                disabled={busyId === discardTarget.id}
-              >
-                Manter rascunho
-              </button>
-              <button
-                type="button"
-                className="rounded-lg bg-danger px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
-                disabled={deletingDraft}
-                onClick={() => void handleConfirmDeleteDraft()}
-              >
-                {deletingDraft ? "Excluindo..." : "Confirmar exclusão"}
-                onClick={() => void handleDiscardDraft()}
-                disabled={busyId === discardTarget.id}
-              >
-                {busyId === discardTarget.id ? "Descartando..." : "Descartar"}
-              </button>
+              <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" disabled={busyId === discardTarget.id} onClick={() => setDiscardTarget(null)}>Manter rascunho</button>
+              <button type="button" className="rounded-lg bg-danger px-3 py-2 text-sm text-white" disabled={busyId === discardTarget.id} onClick={() => void handleDiscardDraft()}>{busyId === discardTarget.id ? "Descartando..." : "Descartar"}</button>
             </div>
           </div>
         </Modal>

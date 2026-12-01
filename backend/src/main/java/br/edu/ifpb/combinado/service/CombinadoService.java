@@ -477,12 +477,12 @@ public class CombinadoService {
         if (combinado.getStatus() != StatusCombinado.RASCUNHO) {
             throw new IllegalArgumentException("Somente rascunhos podem ser excluídos.");
         }
-        var historicos = historicoRepository.findByCombinadoIdOrderByOcorridoEmAscIdAsc(id);
-        if (!historicos.isEmpty()) {
-            historicoRepository.deleteAll(historicos);
-        }
+        responsabilidadeRepository.deleteAll(responsabilidadeRepository.findByCombinadoIdOrderByIdAsc(id));
+        historicoService.excluirDoRascunho(id);
         var convites = conviteRepository.findByCombinadoId(id);
         if (!convites.isEmpty()) {
+            convites.forEach(convite -> conviteHistoricoRepository.deleteAll(
+                    conviteHistoricoRepository.findByConviteIdOrderByOcorridoEmAscIdAsc(convite.getId())));
             conviteRepository.deleteAll(convites);
         }
         repository.delete(combinado);

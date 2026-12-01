@@ -122,6 +122,8 @@ export function formatRelativeDate(value: string, referenceDate: Date = new Date
   if (diffDays === 1) return "há 1 dia";
   if (diffDays < 30) return `há ${diffDays} dias`;
   return formatEventDateTime(value);
+}
+
 export function formatRelativeEventDate(value: string, now = new Date()) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Data indisponível";

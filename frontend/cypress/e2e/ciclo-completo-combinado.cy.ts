@@ -17,7 +17,7 @@ describe("Ciclo completo do combinado E2E (#31419)", () => {
     cy.loginViaApi("Criador Ciclo", criadorEmail).then((criadorToken) => {
       cy.request({
         method: "GET",
-        url: `/api/usuarios/buscar?q=Convidado`,
+        url: `/api/usuarios/buscar?q=${encodeURIComponent(convidadoEmail)}`,
         headers: { Authorization: `Bearer ${criadorToken}` },
       }).then((busca) => {
         const convidado = busca.body.find((u: { email: string }) => u.email === convidadoEmail);

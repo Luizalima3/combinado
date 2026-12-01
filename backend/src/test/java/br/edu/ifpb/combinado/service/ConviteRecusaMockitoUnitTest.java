@@ -80,6 +80,7 @@ class ConviteRecusaMockitoUnitTest {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities())
         );
 
+        when(conviteRepository.identificar(51L)).thenReturn(Optional.of(new br.edu.ifpb.combinado.dto.ConviteIdentificacaoDTO(10L, 2L)));
         when(conviteRepository.buscarParaResponder(51L)).thenReturn(Optional.of(convite));
         when(combinadoRepository.buscarParaConvite(10L)).thenReturn(Optional.of(combinado));
         when(conviteRepository.findFirstByCombinadoIdAndDestinatarioIdOrderByDataEnvioDescIdDesc(10L, 2L))

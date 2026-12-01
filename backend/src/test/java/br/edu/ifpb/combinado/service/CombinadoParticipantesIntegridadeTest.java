@@ -34,7 +34,10 @@ class CombinadoParticipantesIntegridadeTest {
     private CombinadoRepository combinadoRepository;
 
     @Mock
-    private CombinadoHistoricoRepository historicoRepository;
+    private HistoricoService historicoService;
+    @Mock private br.edu.ifpb.combinado.repository.ConviteRepository conviteRepository;
+    @Mock private br.edu.ifpb.combinado.repository.ConviteHistoricoRepository conviteHistoricoRepository;
+    @Mock private br.edu.ifpb.combinado.repository.NotificacaoRepository notificacaoRepository;
 
     @Mock
     private UsuarioRepository usuarioRepository;
@@ -46,6 +49,9 @@ class CombinadoParticipantesIntegridadeTest {
     private Usuario participante1;
     private Usuario participante2;
 
+    @org.junit.jupiter.api.AfterEach
+    void limparContexto() { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
+
     @BeforeEach
     void setUp() {
         criador = new Usuario("Ana Criadora", "ana@combinado.app", "hash", PerfilUsuario.ROLE_USUARIO);
@@ -56,6 +62,9 @@ class CombinadoParticipantesIntegridadeTest {
 
         participante2 = new Usuario("Carla Souza", "carla@combinado.app", "hash", PerfilUsuario.ROLE_USUARIO);
         participante2.setId(3L);
+        var principal = new br.edu.ifpb.combinado.security.UsuarioPrincipal(criador);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
     }
 
     @Test
