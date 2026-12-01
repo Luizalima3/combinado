@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { Combinado, ConviteStatus, UsuarioResumo } from "../../types/combinado";
 import { STATUS_LABELS } from "../../types/combinado";
 import { conviteStatusForUser } from "../../utils/combinadoMapper";
+import { estadoFinal, podeConcluirCombinado, podeCancelarCombinado } from "../../utils/combinadoPermissions";
 import { CategoryBadge } from "../ui/CategoryBadge";
 import { ConviteStatusBadge } from "../ui/ConviteStatusBadge";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -40,8 +41,6 @@ interface CombinadoCardProps {
   onConclude?: (combinado: Combinado) => void;
   /** US67 / Task #31692: abre o modal de confirmação do cancelamento (apenas criador). */
   onCancel?: (combinado: Combinado) => void;
-  /** #34295: abre o modal de confirmação de exclusão/descarte de rascunho. */
-  onDeleteDraft?: (combinado: Combinado) => void;
   onDiscard?: (combinado: Combinado) => void;
   busy?: boolean;
 }
@@ -55,7 +54,6 @@ export function CombinadoCard({
   onOpen,
   onConclude,
   onCancel,
-  onDeleteDraft,
   onDiscard,
   busy,
 }: CombinadoCardProps) {
@@ -64,17 +62,9 @@ export function CombinadoCard({
     [combinado, currentUser],
   );
   const pending = variant === "recebido" && convite === "PENDENTE";
-
-  // O botão de conclusão só aparece para o criador de combinados ativos.
-  const isCreator =
-    variant === "criado" &&
-    (combinado.criadorEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
-      combinado.criadorNome.trim().toLowerCase() === currentUser.nome.trim().toLowerCase());
-  const podeConcluir = combinado.status === "ATIVO" && isCreator;
-  // US67 / CA #31691: botão "Cancelar" disponível em qualquer status, exceto
-  // Concluído/Cancelado, e apenas para o criador (US70 / CA #31691).
-  const podeCancelar =
-    isCreator && combinado.status !== "CONCLUIDO" && combinado.status !== "CANCELADO";
+  const finalizado = estadoFinal(combinado.status);
+  const podeConcluir = podeConcluirCombinado(combinado, currentUser);
+  const podeCancelar = variant === "criado" && podeCancelarCombinado(combinado, currentUser);
 
   return (
     <article
@@ -111,7 +101,14 @@ export function CombinadoCard({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
         <span>{participantCount(combinado)} participante(s)</span>
         {variant === "recebido" ? (
-          <ConviteStatusBadge status={convite} />
+          <span className="flex items-center gap-2">
+            <ConviteStatusBadge status={convite} />
+            {convite === "ACEITO" ? (
+              <span className="rounded-full bg-mint-soft px-2 py-0.5 text-[11px] font-semibold text-mint-dark">
+                Confirmado
+              </span>
+            ) : null}
+          </span>
         ) : (
           <span>{STATUS_LABELS[combinado.status]}</span>
         )}
@@ -133,15 +130,25 @@ export function CombinadoCard({
         </button>
         {variant === "criado" && combinado.status === "RASCUNHO" ? (
           <>
-            <Link to={`/combinados/novo?from=${combinado.id}`} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg">Continuar rascunho</Link>
-            {isCreator && onDeleteDraft ? (
-              <button type="button" disabled={busy} className="rounded-lg border border-danger px-3 py-1.5 text-sm font-semibold text-danger" onClick={() => onDeleteDraft(combinado)}>Excluir rascunho</button>
-            ) : onDiscard ? (
-              <button type="button" disabled={busy} className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger" onClick={() => onDiscard(combinado)}>Descartar rascunho</button>
+            <Link
+              to={`/combinados/novo?from=${combinado.id}`}
+              className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-bg"
+            >
+              Continuar rascunho
+            </Link>
+            {onDiscard ? (
+              <button
+                type="button"
+                disabled={busy}
+                className="rounded-lg border border-danger px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
+                onClick={() => onDiscard(combinado)}
+              >
+                Descartar rascunho
+              </button>
             ) : null}
           </>
         ) : null}
-        {pending ? (
+        {pending && !finalizado ? (
           <>
             <button
               type="button"
@@ -160,6 +167,11 @@ export function CombinadoCard({
               Recusar
             </button>
           </>
+        ) : null}
+        {finalizado ? (
+          <span className="rounded-lg bg-bg px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+            Somente leitura
+          </span>
         ) : null}
         {podeConcluir ? (
           <button

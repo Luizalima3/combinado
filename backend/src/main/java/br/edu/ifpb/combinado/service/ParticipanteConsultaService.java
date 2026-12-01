@@ -27,15 +27,15 @@ public class ParticipanteConsultaService {
         // O convite mais recente determina o status quando houve reenvio.
         for (var convite : convites.findByCombinadoIdOrderByDataEnvioDescIdDesc(combinadoId)) {
             Usuario usuario = convite.getDestinatario();
-            participantes.putIfAbsent(usuario.getId(), resumo(usuario, convite.getStatus()));
+            participantes.putIfAbsent(usuario.getId(), resumo(usuario, convite.getStatus(), convite.getId()));
         }
         for (Usuario usuario : combinado.getUsuariosParticipantes()) {
-            participantes.putIfAbsent(usuario.getId(), resumo(usuario, StatusConvite.PENDENTE));
+            participantes.putIfAbsent(usuario.getId(), resumo(usuario, StatusConvite.PENDENTE, null));
         }
         return participantes.values().stream().sorted(Comparator.comparing(ParticipanteStatusDTO::nome)
                 .thenComparing(ParticipanteStatusDTO::id)).toList();
     }
-    private ParticipanteStatusDTO resumo(Usuario usuario, StatusConvite status) {
-        return new ParticipanteStatusDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), status);
+    private ParticipanteStatusDTO resumo(Usuario usuario, StatusConvite status, Long conviteId) {
+        return new ParticipanteStatusDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), status, conviteId);
     }
 }

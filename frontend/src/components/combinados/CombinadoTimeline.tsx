@@ -8,6 +8,7 @@ import {
   formatEventDateTime,
   formatRelativeEventDate,
   getTimelineEventPresentation,
+  milestoneLabel,
   orderChronologically,
 } from "../../utils/combinadoTimeline";
 
@@ -181,6 +182,7 @@ export function CombinadoTimeline({
         <ol className="mt-4 ml-2 border-l-2 border-line">
           {filteredEvents.map((event) => {
             const presentation = getTimelineEventPresentation(event.acao);
+            const marco = milestoneLabel(event);
             return (
               <li key={event.id} className="relative pb-6 pl-6 last:pb-0">
                 <span
@@ -201,6 +203,9 @@ export function CombinadoTimeline({
                     {formatEventDateTime(event.ocorridoEm)}
                   </time>
                 </div>
+                {marco ? (
+                  <p className="mt-1 text-sm font-medium text-ink">{marco}</p>
+                ) : null}
                 <p className="mt-1 text-sm text-ink">{event.descricao}</p>
                 <p className="mt-1 text-xs text-muted">
                   Autor:{" "}

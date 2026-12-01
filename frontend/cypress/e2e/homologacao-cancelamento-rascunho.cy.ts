@@ -49,9 +49,9 @@ describe("Homologação real de cancelamento e exclusão", () => {
       cy.request({ method: "POST", url: `/api/combinados/${combinado.id}/responsabilidades`,
         headers: { Authorization: `Bearer ${token}` }, body: { descricao: "Responsabilidade de homologação", responsaveisIds: [usuario.id] } });
       visitar("/", token, usuario);
-      cy.contains("article", combinado.titulo).contains("button", "Excluir rascunho").click();
-      cy.contains("button", "Confirmar exclusão").click();
-      cy.contains("Rascunho excluído com sucesso.").should("be.visible");
+      cy.contains("article", combinado.titulo).contains("button", "Descartar rascunho").click();
+      cy.contains("button", /^Descartar$/).click();
+      cy.contains("Rascunho descartado.").should("be.visible");
       cy.contains("article", combinado.titulo).should("not.exist");
       cy.request({ url: "/api/combinados/meus-rascunhos", headers: { Authorization: `Bearer ${token}` } })
         .then(({ body }) => expect(body.some((item: { id: number }) => item.id === combinado.id)).to.equal(false));

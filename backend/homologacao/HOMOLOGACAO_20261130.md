@@ -1,6 +1,6 @@
 # Homologação integrada — 30/11/2026
 
-Base testada: main 79eee9e, com correções locais descritas abaixo. As correções ainda não foram commitadas ou enviadas ao GitHub.
+Homologação inicial: main 79eee9e com as correções do commit 8e27f46. Antes da publicação, essas correções foram integradas à atualização 9302bf3 da equipe e verificadas novamente.
 
 ## Ambiente
 
@@ -63,4 +63,22 @@ Logs em C:/Users/junio/.codex/visualizations/2026/10/20/01a15ad0-abf2-7b20-928d-
 
 ## Limites
 
-A versão remota sem estas correções ainda contém os problemas de compilação e integração identificados. Esta homologação cobre os fluxos listados no ambiente local, não o servidor externo de apresentação. Não garante ausência de defeitos em funcionalidades ou ambientes não exercitados. O status e as horas do OpenProject não foram alterados.
+Os problemas descritos referem-se à versão anterior às correções e à integração final. Esta homologação cobre os fluxos listados no ambiente local, não o servidor externo de apresentação. Não garante ausência de defeitos em funcionalidades ou ambientes não exercitados. O status e as horas do OpenProject não foram alterados.
+## Verificação final após integração da main 9302bf3
+
+As novas telas e regras da equipe foram preservadas, incluindo filtros, paginação,
+edição de responsabilidades e gestão de convites. O descarte de rascunho usa a
+interface atual da equipe. A formatação legada de datas foi mantida para compatibilidade.
+
+Resultado da versão integrada:
+
+- 373 testes de backend aprovados, sem erros, falhas ou casos ignorados.
+- 59 testes de frontend em 17 arquivos aprovados.
+- Build do frontend aprovado.
+- Os 9 cenários Cypress passaram juntos em uma única execução de 28 segundos,
+  conectados ao PostgreSQL real. Não houve falhas ou casos ignorados.
+
+Evidências adicionais: merge-main-backend-tests.log, merge-main-frontend-tests.log,
+merge-main-frontend-build.log e merge-main-cypress.log no diretório de logs acima.
+
+Esta verificação não implica atualização automática de servidor externo ou do OpenProject.

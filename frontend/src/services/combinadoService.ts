@@ -32,6 +32,12 @@ export interface ParticipanteConvidado {
   nome: string;
   email: string;
   status: ConviteStatus;
+  conviteId?: number | null;
+}
+
+export interface TarefaPayload {
+  descricao: string;
+  usuarioId: number;
 }
 
 /** US43 — combinados criados pelo usuário autenticado. */
@@ -138,11 +144,6 @@ export async function publicarCombinado(
   return mapCombinado(data);
 }
 
-/** Exclui/descarta um rascunho existente do criador (#34295). */
-export async function excluirRascunho(id: number): Promise<void> {
-  await http.delete(`/combinados/rascunhos/${id}`);
-}
-
 /** US34 — aceitar convite. */
 export async function aceitarConvite(
   id: number,
@@ -161,27 +162,71 @@ export async function recusarConvite(
   motivo?: string,
 ): Promise<Combinado> {
   const timestamp = new Date().toISOString();
-  let combinado: Combinado;
-  try {
-    const { data } = await http.patch<CombinadoApi>(`/combinados/${id}/recusar`, {
-      respondidoEm: timestamp,
-      motivo,
-    });
-    combinado = mapCombinado(data);
-  } catch (err: unknown) {
-    if (
-      typeof err === "object" &&
-      err !== null &&
-      "response" in err &&
-      (err as { response?: { status?: number } }).response?.status === 403
-    ) {
-      combinado = await getCombinadoById(id);
-    } else {
-      throw err;
-    }
-  }
+  const { data } = await http.patch<CombinadoApi>(`/combinados/${id}/recusar`, {
+    respondidoEm: timestamp,
+    motivo,
+  });
+  const combinado = mapCombinado(data);
   combinado.extras.recusaMotivo = motivo;
   return stampParticipant(combinado, user, "RECUSADO");
+}
+
+/** Visão administrativa: todos os acordos da plataforma (GET /combinados). */
+export async function listPlataforma(): Promise<Combinado[]> {
+  const { data } = await http.get<CombinadoApi[]>("/combinados", {
+    params: { sort: "criadoEm,desc" },
+  });
+  return data.map(mapCombinado);
+}
+
+/** Atualiza rascunho já persistido (PUT /combinados/rascunhos/{id}). */
+export async function atualizarRascunho(
+  id: number,
+  user: UsuarioResumo,
+  payload: CreateCombinadoPayload,
+): Promise<Combinado> {
+  const body = buildCreateBody(user, { ...payload, rascunho: true });
+  if (!body.titulo.trim()) body.titulo = "Rascunho em edição";
+  const { data } = await http.put<CombinadoApi>(`/combinados/rascunhos/${id}`, body);
+  return mapCombinado(data);
+}
+
+export async function listarTarefas(combinadoId: number) {
+  const { data } = await http.get<
+    Array<{ id: number; descricao: string; responsaveis: UsuarioResumo[] }>
+  >(`/combinados/${combinadoId}/tarefas`);
+  return data;
+}
+
+export async function adicionarTarefas(combinadoId: number, tarefas: TarefaPayload[]) {
+  const corpo = tarefas.map((tarefa) => ({
+    descricao: tarefa.descricao,
+    usuarioId: tarefa.usuarioId,
+    responsaveisIds: [tarefa.usuarioId],
+  }));
+  const { data } = await http.post(`/combinados/${combinadoId}/tarefas`, corpo);
+  return data;
+}
+
+/** Envia convites em lote (POST /combinados/{id}/convites/lote). */
+export async function convidarTodos(
+  combinadoId: number,
+  participantesIds: number[],
+  mensagem?: string,
+) {
+  const { data } = await http.post<unknown[]>(`/combinados/${combinadoId}/convites/lote`, {
+    participantesIds,
+    mensagem: mensagem?.trim() ? mensagem.trim() : null,
+  });
+  return data;
+}
+
+export async function reenviarConvite(combinadoId: number, conviteId: number) {
+  await http.post(`/combinados/${combinadoId}/convites/${conviteId}/reenviar`);
+}
+
+export async function cancelarConvite(combinadoId: number, conviteId: number) {
+  await http.patch(`/combinados/${combinadoId}/convites/${conviteId}/cancelar`);
 }
 
 /** US22 — busca de usuário por e-mail (com fallback local da Sprint 1). */

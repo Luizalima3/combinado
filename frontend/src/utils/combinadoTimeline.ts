@@ -35,6 +35,21 @@ const fallbackPresentation: TimelineEventPresentation = {
   colorClass: "bg-bg text-muted",
 };
 
+/** Frases explícitas de encerramento exigidas pela timeline da sprint. */
+export function milestoneLabel(event: CombinadoHistoricoEvento): string | null {
+  const nome = event.autorNome?.trim() || "Usuário";
+  const data = formatEventDateTime(event.ocorridoEm);
+  const descricao = (event.descricao ?? "").toUpperCase();
+  const acao = (event.acao ?? "").toUpperCase();
+  if (acao === "CONCLUSAO" || descricao.includes("CONCLUIDO")) {
+    return `Concluído por ${nome} em ${data}`;
+  }
+  if (acao === "CANCELAMENTO" || descricao.includes("CANCELADO")) {
+    return `Cancelado por ${nome} em ${data}`;
+  }
+  return null;
+}
+
 export function getTimelineEventPresentation(action: string) {
   return eventPresentations[action] ?? fallbackPresentation;
 }

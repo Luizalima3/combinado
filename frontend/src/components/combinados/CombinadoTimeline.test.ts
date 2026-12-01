@@ -6,6 +6,7 @@ import {
   formatEventDateTime,
   formatRelativeEventDate,
   getTimelineEventPresentation,
+  milestoneLabel,
   orderChronologically,
 } from "../../utils/combinadoTimeline";
 
@@ -99,6 +100,38 @@ describe("formatRelativeEventDate", () => {
   it("uses a friendly label for events from now and invalid timestamps", () => {
     expect(formatRelativeEventDate("2026-11-27T12:00:10Z", now)).toBe("agora");
     expect(formatRelativeEventDate("inválido", now)).toBe("Data indisponível");
+  });
+});
+
+describe("milestoneLabel", () => {
+  it("explicita conclusão e cancelamento com autor e data", () => {
+    expect(
+      milestoneLabel({
+        id: 1,
+        autorNome: "Carlos",
+        descricao: "Status alterado de ATIVO para CONCLUIDO.",
+        acao: "ALTERACAO_STATUS",
+        ocorridoEm: "2026-03-01T16:07:00",
+      }),
+    ).toMatch(/^Concluído por Carlos em /);
+    expect(
+      milestoneLabel({
+        id: 2,
+        autorNome: "Ana",
+        descricao: "Combinado cancelado.",
+        acao: "CANCELAMENTO",
+        ocorridoEm: "2026-03-02T09:15:00",
+      }),
+    ).toMatch(/^Cancelado por Ana em /);
+    expect(
+      milestoneLabel({
+        id: 3,
+        autorNome: "Ana",
+        descricao: "Combinado criado.",
+        acao: "CRIACAO",
+        ocorridoEm: "2026-03-01T10:00:00",
+      }),
+    ).toBeNull();
   });
 });
 

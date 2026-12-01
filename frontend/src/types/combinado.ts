@@ -36,6 +36,14 @@ export interface UsuarioResumo {
 export interface ParticipanteCombinado extends UsuarioResumo {
   conviteStatus?: ConviteStatus;
   respondidoEm?: string;
+  conviteId?: number;
+}
+
+export interface TarefaCombinado {
+  id?: number;
+  descricao: string;
+  responsavelId?: number;
+  responsaveis?: UsuarioResumo[];
 }
 
 export interface CombinadoExtras {

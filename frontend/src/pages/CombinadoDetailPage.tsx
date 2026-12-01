@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import axios from "axios";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -6,6 +6,9 @@ import { getApiErrorMessage } from "../api/http";
 import { ParticipantConfirmedList } from "../components/combinados/ParticipantConfirmedList";
 import { CombinadoTimeline } from "../components/combinados/CombinadoTimeline";
 import { CancelModal } from "../components/combinados/CancelModal";
+import { FinalStateBanner } from "../components/combinados/FinalStateBanner";
+import { RefuseInviteModal } from "../components/combinados/RefuseInviteModal";
+import { RulesTermsCard } from "../components/combinados/RulesTermsCard";
 import { InviteActionButtons } from "../components/invites/InviteActionButtons";
 import { CategoryBadge } from "../components/ui/CategoryBadge";
 import { Modal } from "../components/ui/Modal";
@@ -17,19 +20,29 @@ import {
   aceitarConvite,
   cancelarCombinado,
   concluirCombinado,
+  cancelarConvite,
   getCombinadoById,
+  listParticipantes,
+  listarTarefas,
   recusarConvite,
+  reenviarConvite,
 } from "../services/combinadoService";
-import type { Combinado } from "../types/combinado";
+import type { Combinado, ParticipanteCombinado, TarefaCombinado } from "../types/combinado";
 import {
-  conviteStatusForUser,
   userIsCreator,
   userIsParticipant,
 } from "../utils/combinadoMapper";
+import {
+  estadoFinal,
+  podeCancelarCombinado,
+  podeConcluirCombinado,
+  podeEditarCombinado,
+  podeResponderConvite,
+} from "../utils/combinadoPermissions";
 
 export function CombinadoDetailPage() {
   const { id } = useParams();
-  const { sessionUser: user } = useAuth();
+  const { sessionUser: user, hasRole } = useAuth();
   const { push } = useToast();
   const [combinado, setCombinado] = useState<Combinado | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -43,6 +56,10 @@ export function CombinadoDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
   const [participantRefreshError, setParticipantRefreshError] = useState("");
+  const [participantes, setParticipantes] = useState<ParticipanteCombinado[]>([]);
+  const [tarefas, setTarefas] = useState<TarefaCombinado[]>([]);
+  const [refuseOpen, setRefuseOpen] = useState(false);
+  const [cancelInvite, setCancelInvite] = useState<ParticipanteCombinado | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -50,11 +67,35 @@ export function CombinadoDetailPage() {
       setLoading(true);
       try {
         const data = await getCombinadoById(Number(id));
-        if (!userIsCreator(data, user) && !userIsParticipant(data, user)) {
+        if (
+          !hasRole("ROLE_ADMIN") &&
+          !userIsCreator(data, user) &&
+          !userIsParticipant(data, user)
+        ) {
           setForbidden(true);
           return;
         }
         setCombinado(data);
+        const [people, tasks] = await Promise.all([
+          listParticipantes(data.id).catch(() => []),
+          listarTarefas(data.id).catch(() => []),
+        ]);
+        setParticipantes(
+          people.map((pessoa) => ({
+            id: pessoa.id,
+            nome: pessoa.nome,
+            email: pessoa.email,
+            conviteStatus: pessoa.status,
+            conviteId: pessoa.conviteId ?? undefined,
+          })),
+        );
+        setTarefas(
+          tasks.map((tarefa) => ({
+            id: tarefa.id,
+            descricao: tarefa.descricao,
+            responsaveis: tarefa.responsaveis,
+          })),
+        );
       } catch (err) {
         setError(getApiErrorMessage(err, "Não foi possível carregar o combinado."));
       } finally {
@@ -62,29 +103,15 @@ export function CombinadoDetailPage() {
       }
     }
     void load();
-  }, [id, user]);
-
-  const conviteStatus = useMemo(
-    () => (combinado ? conviteStatusForUser(combinado, user) : "PENDENTE"),
-    [combinado, user],
-  );
+  }, [id, user, hasRole]);
 
   const isCreator = combinado ? userIsCreator(combinado, user) : false;
   const combinadoId = id ? Number(id) : null;
-  const canRespondInvite =
-    combinado?.status === "AGUARDANDO_CONFIRMACAO" &&
-    !isCreator &&
-    conviteStatus === "PENDENTE";
-
-  // Apenas o criador pode concluir; o backend valida novamente em PATCH /concluir.
-  const podeConcluir = combinado?.status === "ATIVO" && isCreator;
-  // US67 / CA #31691: "Cancelar" disponível em qualquer status, exceto
-  // Concluído/Cancelado, e apenas para o criador (US70).
-  const podeCancelar =
-    combinado != null &&
-    isCreator &&
-    combinado.status !== "CONCLUIDO" &&
-    combinado.status !== "CANCELADO";
+  const leitura = combinado ? estadoFinal(combinado.status) : false;
+  const canRespondInvite = combinado ? podeResponderConvite(combinado, user) : false;
+  const podeConcluir = combinado ? podeConcluirCombinado(combinado, user) : false;
+  const podeCancelar = combinado ? podeCancelarCombinado(combinado, user) : false;
+  const podeEditar = combinado ? podeEditarCombinado(combinado, user) : false;
 
   useEffect(() => {
     if (combinadoId == null || !isCreator) return;
@@ -132,8 +159,15 @@ export function CombinadoDetailPage() {
     try {
       const updated = await aceitarConvite(combinado.id, user);
       setCombinado(updated);
+      setParticipantes((atual) =>
+        atual.map((pessoa) =>
+          pessoa.email.toLowerCase() === user.email.toLowerCase()
+            ? { ...pessoa, conviteStatus: "ACEITO" }
+            : pessoa,
+        ),
+      );
       setTimelineRefreshKey((current) => current + 1);
-      push("success", "Convite aceito.");
+      push("success", "Convite aceito. Sua participação está confirmada.");
     } catch (err) {
       push("error", getApiErrorMessage(err, "Não foi possível aceitar o convite."));
     } finally {
@@ -141,16 +175,58 @@ export function CombinadoDetailPage() {
     }
   }
 
-  async function handleRefuse() {
+  async function handleRefuse(motivo?: string) {
     if (!combinado) return;
     setBusy(true);
     try {
-      const updated = await recusarConvite(combinado.id, user);
+      const updated = await recusarConvite(combinado.id, user, motivo);
       setCombinado(updated);
+      setParticipantes((atual) =>
+        atual.map((pessoa) =>
+          pessoa.email.toLowerCase() === user.email.toLowerCase()
+            ? { ...pessoa, conviteStatus: "RECUSADO" }
+            : pessoa,
+        ),
+      );
+      setRefuseOpen(false);
       setTimelineRefreshKey((current) => current + 1);
       push("info", "Convite recusado.");
     } catch (err) {
       push("error", getApiErrorMessage(err, "Não foi possível recusar o convite."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResend(participante: ParticipanteCombinado) {
+    if (!combinado || participante.conviteId == null) return;
+    setBusy(true);
+    try {
+      await reenviarConvite(combinado.id, participante.conviteId);
+      push("success", "Convite reenviado.");
+    } catch (err) {
+      push("error", getApiErrorMessage(err, "Não foi possível reenviar o convite."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCancelInvite() {
+    if (!combinado || cancelInvite?.conviteId == null) return;
+    setBusy(true);
+    try {
+      await cancelarConvite(combinado.id, cancelInvite.conviteId);
+      setParticipantes((atual) =>
+        atual.map((pessoa) =>
+          pessoa.conviteId === cancelInvite.conviteId
+            ? { ...pessoa, conviteStatus: "EXPIRADO" }
+            : pessoa,
+        ),
+      );
+      setCancelInvite(null);
+      push("success", "Convite cancelado.");
+    } catch (err) {
+      push("error", getApiErrorMessage(err, "Não foi possível cancelar o convite."));
     } finally {
       setBusy(false);
     }
@@ -210,11 +286,21 @@ export function CombinadoDetailPage() {
   }
   if (!combinado) return null;
 
+  const participantesVisiveis = participantes.length
+    ? participantes
+    : combinado.extras.participantes;
+
   return (
-    <section className="mx-auto max-w-3xl rounded-2xl border border-line bg-card p-6">
+    <section className="relative mx-auto max-w-3xl overflow-hidden rounded-2xl border border-line bg-card p-6">
+      <FinalStateBanner status={combinado.status} />
       <Link to="/" className="mb-4 inline-block text-sm text-primary hover:underline">
         ← Voltar
       </Link>
+      {leitura ? (
+        <p className="mb-3 rounded-lg bg-bg px-3 py-2 text-sm font-medium text-muted">
+          Este combinado está em estado final e disponível apenas para consulta.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-semibold text-ink">{combinado.titulo}</h1>
         <StatusBadge status={combinado.status} />
@@ -230,12 +316,44 @@ export function CombinadoDetailPage() {
       </div>
       <p className="mt-4 text-sm text-ink">{combinado.descricao || "Sem descrição."}</p>
 
+      <RulesTermsCard
+        regras={
+          combinado.extras.listaResponsabilidades?.length
+            ? combinado.extras.listaResponsabilidades
+            : combinado.responsabilidades && !combinado.responsabilidades.trim().startsWith("{")
+              ? [combinado.responsabilidades]
+              : []
+        }
+      />
+
       <h2 className="mt-8 text-sm font-semibold text-ink">Participantes do combinado</h2>
       <div className="mt-2">
         <ParticipantConfirmedList
-          participantes={combinado.extras.participantes}
+          participantes={participantesVisiveis}
+          criadorNome={combinado.criadorNome}
+          statusCombinado={combinado.status}
+          criador={isCreator}
+          somenteLeitura={leitura}
+          onResend={(pessoa) => void handleResend(pessoa)}
+          onCancelInvite={setCancelInvite}
         />
       </div>
+
+      <h2 className="mt-8 text-sm font-semibold text-ink">Tarefas</h2>
+      {tarefas.length ? (
+        <ul className="mt-2 space-y-2">
+          {tarefas.map((tarefa) => (
+            <li key={tarefa.id ?? tarefa.descricao} className="rounded-xl border border-line px-3 py-2 text-sm">
+              <p className="font-medium text-ink">{tarefa.descricao}</p>
+              <p className="text-xs text-muted">
+                {(tarefa.responsaveis ?? []).map((pessoa) => pessoa.nome).join(", ") || "Sem responsável"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-muted">Nenhuma tarefa cadastrada.</p>
+      )}
       {participantRefreshError ? (
         <p className="mt-2 text-sm text-danger" role="alert">
           {participantRefreshError}
@@ -253,8 +371,19 @@ export function CombinadoDetailPage() {
           <InviteActionButtons
             busy={busy}
             onAccept={() => void handleAccept()}
-            onRefuse={() => void handleRefuse()}
+            onRefuse={() => setRefuseOpen(true)}
           />
+        </div>
+      ) : null}
+
+      {podeEditar ? (
+        <div className="mt-8 flex justify-end">
+          <Link
+            to={`/combinados/novo?from=${combinado.id}`}
+            className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-bg"
+          >
+            Editar
+          </Link>
         </div>
       ) : null}
 
@@ -312,6 +441,36 @@ export function CombinadoDetailPage() {
               onClick={() => void handleFinish()}
             >
               {busy ? "Encerrando..." : "Confirmar encerramento"}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {refuseOpen ? (
+        <RefuseInviteModal
+          titulo={combinado.titulo}
+          busy={busy}
+          onConfirm={(motivo) => void handleRefuse(motivo)}
+          onClose={() => setRefuseOpen(false)}
+        />
+      ) : null}
+
+      {cancelInvite ? (
+        <Modal title="Cancelar convite" onClose={() => setCancelInvite(null)}>
+          <p className="text-sm text-muted">
+            Confirma o cancelamento do convite de <strong>{cancelInvite.nome}</strong>?
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setCancelInvite(null)}>
+              Voltar
+            </button>
+            <button
+              type="button"
+              className="rounded-lg bg-danger px-3 py-2 text-sm font-semibold text-white"
+              disabled={busy}
+              onClick={() => void handleCancelInvite()}
+            >
+              Confirmar cancelamento
             </button>
           </div>
         </Modal>
