@@ -17,6 +17,7 @@ import {
   aceitarConvite,
   cancelarCombinado,
   concluirCombinado,
+  excluirRascunho,
   descartarRascunho,
   getCombinadoById,
   listCriados,
@@ -47,6 +48,8 @@ export function DashboardPage() {
   // US67 / Task #31692: combinado alvo do modal de confirmação do cancelamento.
   const [cancelTarget, setCancelTarget] = useState<Combinado | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [deleteDraftTarget, setDeleteDraftTarget] = useState<Combinado | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
   const [discardTarget, setDiscardTarget] = useState<Combinado | null>(null);
   const [refuseTarget, setRefuseTarget] = useState<Combinado | null>(null);
   const [refuseConfirmOpen, setRefuseConfirmOpen] = useState(false);
@@ -124,7 +127,6 @@ export function DashboardPage() {
       setRecebidos((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
-      await load();
     } catch (err) {
       push("error", getApiErrorMessage(err, "Não foi possível aceitar o convite."));
     } finally {
@@ -145,7 +147,6 @@ export function DashboardPage() {
       setRecebidos((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
-      await load();
     } catch (err) {
       push("error", getApiErrorMessage(err, "Não foi possível recusar o convite."));
     } finally {
@@ -235,6 +236,19 @@ export function DashboardPage() {
     }
   }
 
+  async function handleConfirmDeleteDraft() {
+    if (!deleteDraftTarget) return;
+    setDeletingDraft(true);
+    try {
+      await excluirRascunho(deleteDraftTarget.id);
+      push("success", "Rascunho excluído com sucesso.");
+      const removedId = deleteDraftTarget.id;
+      setDeleteDraftTarget(null);
+      setCriados((items) => items.filter((item) => item.id !== removedId));
+    } catch (err) {
+      push("error", getApiErrorMessage(err, "Não foi possível excluir o rascunho."));
+    } finally {
+      setDeletingDraft(false);
   async function handleDiscardDraft() {
     if (!discardTarget) return;
     setBusyId(discardTarget.id);
@@ -325,6 +339,11 @@ export function DashboardPage() {
               busy={busyId === combinado.id}
               onOpen={openInvite}
               onAccept={handleAccept}
+              onDeleteDraft={(item) => setDeleteDraftTarget(item)}
+              onRefuse={(item) => {
+                setRefuseTarget(item);
+                setRefuseConfirmOpen(true);
+              }}
               onRefuse={(item) => setRefuseTarget(item)}
               onConclude={handleConclude}
               onCancel={openCancel}
@@ -488,6 +507,17 @@ export function DashboardPage() {
           onClose={() => setCancelTarget(null)}
         />
       ) : null}
+      {deleteDraftTarget ? (
+        <Modal
+          title="Excluir rascunho"
+          onClose={() => {
+            if (!deletingDraft) setDeleteDraftTarget(null);
+          }}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              Tem certeza que deseja descartar e excluir definitivamente o rascunho{" "}
+              <strong>{deleteDraftTarget.titulo}</strong>? Esta ação não pode ser desfeita.
       {discardTarget ? (
         <Modal title="Descartar rascunho" onClose={() => setDiscardTarget(null)}>
           <div className="space-y-4">
@@ -499,6 +529,10 @@ export function DashboardPage() {
               <button
                 type="button"
                 className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-ink"
+                disabled={deletingDraft}
+                onClick={() => setDeleteDraftTarget(null)}
+              >
+                Cancelar
                 onClick={() => setDiscardTarget(null)}
                 disabled={busyId === discardTarget.id}
               >
@@ -507,6 +541,10 @@ export function DashboardPage() {
               <button
                 type="button"
                 className="rounded-lg bg-danger px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                disabled={deletingDraft}
+                onClick={() => void handleConfirmDeleteDraft()}
+              >
+                {deletingDraft ? "Excluindo..." : "Confirmar exclusão"}
                 onClick={() => void handleDiscardDraft()}
                 disabled={busyId === discardTarget.id}
               >

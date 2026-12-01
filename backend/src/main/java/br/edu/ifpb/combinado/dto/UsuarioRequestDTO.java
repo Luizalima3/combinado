@@ -18,6 +18,8 @@ public record UsuarioRequestDTO(
                 requiredMode = Schema.RequiredMode.REQUIRED, format = "password", example = "senha123")
         String confirmacaoSenha
 ) {
+    private static final Pattern EMAIL_PATTERN = 
+            Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$");
     public static final String EMAIL_REGEX =
             "^[A-Za-z0-9+_.-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+$";
     private static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);

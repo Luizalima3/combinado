@@ -21,10 +21,14 @@ import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @RestController
 @RequestMapping("/api/combinados")
 @CrossOrigin(origins = "*")
+@Tag(name = "Combinados", description = "Gerenciamento do ciclo de vida, criação, rascunhos e consultas de combinados")
 public class CombinadoController {
 
     private final CombinadoService service;
@@ -42,12 +46,23 @@ public class CombinadoController {
     }
 
     @PostMapping
+    @Operation(summary = "Criar combinado ou salvar como rascunho", description = "Cria um novo combinado ativo (AGUARDANDO_CONFIRMACAO) ou salva como RASCUNHO sem disparar notificações.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Combinado ou rascunho criado com sucesso"),
+            @ApiResponse(responseCode = "400", description = "Campos obrigatórios ausentes ou dados inválidos"),
+            @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido")
+    })
     public ResponseEntity<Combinado> criar(@RequestBody CombinadoDTO combinado,
                                           @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.criarCombinado(combinado, principal.usuario()));
     }
 
     @GetMapping
+    @Operation(summary = "Listar combinados vinculados ao usuário", description = "Retorna os combinados criados pelo usuário ou recebidos como participante, com resumo de status, criador e prazo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de combinados retornada com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido")
+    })
     public ResponseEntity<List<CombinadoResumoDTO>> listar(@RequestParam(required = false) String titulo,
             @RequestParam(required = false) br.edu.ifpb.combinado.model.enums.StatusCombinado status,
             @RequestParam(required = false) String categoria,
@@ -58,6 +73,7 @@ public class CombinadoController {
     }
 
     @GetMapping("/criados")
+    @Operation(summary = "Listar combinados criados pelo usuário autenticado", description = "Retorna exclusivamente os combinados criados pelo usuário, com suporte a busca textual, filtros e ordenação.")
     public List<CombinadoResumoDTO> criados(@RequestParam(required = false) String titulo,
             @RequestParam(required = false) br.edu.ifpb.combinado.model.enums.StatusCombinado status,
             @RequestParam(required = false) String categoria,
@@ -68,6 +84,12 @@ public class CombinadoController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Consultar detalhes de um combinado por ID", description = "Retorna todos os detalhes, participantes, tarefas e histórico de auditoria do combinado para usuários vinculados.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Detalhes do combinado retornados com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido"),
+            @ApiResponse(responseCode = "403", description = "Usuário não possui vínculo como criador ou participante do combinado")
+    })
     public ResponseEntity<br.edu.ifpb.combinado.dto.CombinadoDetalheDTO> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(detalhes.buscar(id));
     }
@@ -80,9 +102,21 @@ public class CombinadoController {
     }
 
     @GetMapping("/meus-rascunhos")
+    @Operation(summary = "Listar rascunhos do usuário autenticado", description = "Retorna exclusivamente os combinados em status RASCUNHO pertencentes ao criador autenticado.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de rascunhos retornada com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido")
+    })
     public List<CombinadoResumoDTO> meusRascunhos() { return service.listarMeusRascunhos(); }
 
     @PostMapping("/{id}/publicar")
+    @Operation(summary = "Publicar rascunho de combinado", description = "Valida os campos obrigatórios de um rascunho e o publica como AGUARDANDO_CONFIRMACAO, enviando convites aos participantes.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Rascunho publicado com sucesso"),
+            @ApiResponse(responseCode = "400", description = "Rascunho incompleto ou inválido para publicação"),
+            @ApiResponse(responseCode = "401", description = "Token JWT ausente ou inválido"),
+            @ApiResponse(responseCode = "403", description = "Somente o criador pode publicar o rascunho")
+    })
     public CombinadoResumoDTO publicar(@PathVariable Long id, @RequestBody(required = false) CombinadoDTO dados) {
         return service.publicar(id, dados);
     }
@@ -138,12 +172,17 @@ public class CombinadoController {
         return service.atualizarRascunho(id, dados);
     }
 
-    @DeleteMapping("/{id}")
-    @Operation(summary = "Descartar rascunho",
-            description = "Remove permanentemente um combinado em rascunho. Disponível somente ao criador.")
-    public ResponseEntity<Void> descartarRascunho(@PathVariable Long id) {
-        service.descartarRascunho(id);
-        return ResponseEntity.noContent().build();
+    @DeleteMapping({"/{id}", "/rascunhos/{id}"})
+    @Operation(summary = "Excluir ou descartar rascunho", description = "Remove definitivamente um combinado em status RASCUNHO pertencente ao criador autenticado.")
+    public ResponseEntity<?> excluirRascunho(@PathVariable Long id) {
+        try {
+            service.excluirRascunho(id);
+            return ResponseEntity.noContent().build();
+        } catch (AccessDeniedException exception) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "message", "Somente o criador do rascunho pode excluí-lo."
+            ));
+        }
     }
 
     @PatchMapping("/{id}/aceitar")
